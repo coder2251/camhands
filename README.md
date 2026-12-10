@@ -37,3 +37,5 @@ In `controller` mode (with gesture clicks on):
 - `3` — toggle thumbstick from palm movement
 - `4` — toggle gesture button clicks
 - `q` — quit
+
+- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEHWAT WORKS 
