@@ -38,4 +38,4 @@ In `controller` mode (with gesture clicks on):
 - `4` — toggle gesture button clicks
 - `q` — quit
 
-- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEHWAT WORKS 
+- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEWHAT WORKS V1.0 
