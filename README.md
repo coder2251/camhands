@@ -7,6 +7,12 @@ A camera-based hand tracker for SteamVR using Python, MediaPipe, OpenCV, and a c
 - `tracker_app.py` — tracks both hands with MediaPipe and sends UDP packets to SteamVR
 - `hand_landmarker.task` — downloaded automatically on first run if missing
 
+- ## Things you need before setting up
+- `Mediapipe hands`
+- `Python 3.13`
+- `Steamvr`
+- Get a app to stream Steamvr onto your phone Such as `Alvr` or `Ivry`
+
 ## Setup
 
 1. Put your driver files in `C:\CamHandsDriver` (with `driver.vrdrivermanifest` in the root folder and `driver_camhands.dll` in `bin\win64`).
