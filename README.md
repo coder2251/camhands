@@ -19,9 +19,10 @@ A camera-based hand tracker for SteamVR using Python, MediaPipe, OpenCV, and a c
 2. Register the driver in `cmd` from SteamVR's `bin\win64` folder:
 `vrpathreg.exe adddriver "C:\CamHandsDriver"`
 3. Install the Python packages:
+`winget install -e --id Python.Python.3.13 --scope machine` 
 `pip install opencv-python mediapipe numpy`
-4. Start your camera feed (like a webcam or phone camera) and open **SteamVR**.
-5. Run the tracker:
+5. Start your camera feed (like a webcam or phone camera) and open **SteamVR**.
+6. Run the tracker:
 `python tracker_app.py`
 Type your camera index when asked (default is `1`) and press Enter.
 
@@ -49,5 +50,5 @@ In `controller` mode (with gesture clicks on):
 
 ### Things coming soon
 
-'.apk for android'
-'.exe for windows'
+- `.apk for android`
+- `.exe for windows`
