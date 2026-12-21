@@ -60,7 +60,7 @@ In `controller` mode (with gesture clicks on):
 - `4` — toggle gesture button clicks
 - `q` — quit
 
-# Things coming soon
+# Things coming soon (V2.0)
 
 - `.apk` for Android (camera + IMU streaming)
 - `.exe` for Windows
