@@ -63,4 +63,5 @@ In `controller` mode (with gesture clicks on):
 # Things coming soon (V2.0)
 
 - `.apk` for Android (camera + IMU streaming)
-- `.exe` for Windows
+- `.exe` for Windows and Linux 
+- `apk` for Android but actually runs locally without help from steamvr
