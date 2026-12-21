@@ -45,10 +45,10 @@ In `controller` mode (with gesture clicks on):
 - `4` — toggle gesture button clicks
 - `q` — quit
 
-- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEWHAT WORKS V1.0
+- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEWHAT WORKS V1.1
 
 
-### Things coming soon
+### Things coming soon 
 
 - `.apk for android`
 - `.exe for windows`
