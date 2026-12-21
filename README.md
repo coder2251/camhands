@@ -1,5 +1,5 @@
-# camhands
-hi
+# Camhands
+
 A camera-based hand tracker for SteamVR using Python, MediaPipe, OpenCV, and a custom SteamVR driver (`driver_camhands.dll`). It reads your hands from a camera feed and sends controller and gesture data over UDP (`127.0.0.1:27015`) to SteamVR.
 
 ## What's in this repo
@@ -45,10 +45,10 @@ In `controller` mode (with gesture clicks on):
 - `4` — toggle gesture button clicks
 - `q` — quit
 
-- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEWHAT WORKS V1.0
+- ### THIS IS EXPERMENTAL NOT FULLY DONE BUT STILL SOMEWHAT WORKS V1.1
 
 
-### Things coming soon
+### Things coming soon 
 
 - `.apk for android`
 - `.exe for windows`
