@@ -489,7 +489,115 @@ INFER_WIDTH = 416      # frame width fed to MediaPipe (it resizes to ~224 intern
 DISPLAY_EVERY = 2      # draw/show every Nth frame; tracking + UDP still run on every frame
 
 
+MARKER_M = 0.16          # measure the printed black square (metres) and set it here
+HEAD_PORT = 27016
+
+def grab_vr_view():
+    import cv2
+    import numpy as np
+    import ctypes
+    from ctypes import wintypes
+    from PIL import ImageGrab
+    u = ctypes.windll.user32
+    u.SetProcessDPIAware()
+    h = u.FindWindowW(None, "VR View")
+    if not h:
+        return None                      # never send the desktop
+    r, p = wintypes.RECT(), wintypes.POINT(0, 0)
+    u.GetClientRect(h, ctypes.byref(r))
+    u.ClientToScreen(h, ctypes.byref(p))
+    if r.right <= 0 or r.bottom <= 0:
+        return None
+    img = ImageGrab.grab((p.x, p.y, p.x + r.right, p.y + r.bottom), all_screens=True).convert("RGB")
+    img.thumbnail((1280, 720))
+    return cv2.imencode(".jpg", np.array(img)[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 55])[1].tobytes()
+
+def write_marker() -> None:
+    """Creates marker.png next to the launcher (print it for head tracking)."""
+    import cv2
+    path = os.path.join(work_dir(), "marker.png")
+    if not os.path.exists(path):
+        m = cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), 0, 1000)
+        cv2.imwrite(path, cv2.copyMakeBorder(m, 150, 150, 150, 150, cv2.BORDER_CONSTANT, value=255))
+
+
+class PhoneLink:
+    """Behaves like cv2.VideoCapture so the tracker can use the phone camera."""
+    def __init__(self, ip, log=print):
+        import cv2
+        write_marker()
+        self.sock = socket.create_connection((ip, 9100), timeout=5)
+        self.log, self.alive, self.seen = log, True, False
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.detector = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50))
+        threading.Thread(target=self._send_view, daemon=True).start()
+
+    def _send_view(self):
+        while self.alive:
+            try:
+                j = grab_vr_view()
+                if j:
+                    self.sock.sendall(struct.pack("!I", len(j)) + j)
+            except Exception as exc:
+                self.log(f"VR view stopped: {exc}")
+                return
+            threading.Event().wait(0.03)
+
+    def _recv(self, n):
+        b = bytearray()
+        while len(b) < n:
+            d = self.sock.recv(n - len(b))
+            if not d:
+                raise ConnectionError("phone closed")
+            b += d
+        return bytes(b)
+
+    def _head_pose(self, frame):
+        import cv2
+        import numpy as np
+        corners, ids, _ = self.detector.detectMarkers(frame)
+        if ids is None or 0 not in ids.flatten():
+            return
+        c = corners[list(ids.flatten()).index(0)].reshape(4, 2)
+        h, w = frame.shape[:2]
+        k = np.array([[0.9 * w, 0, w / 2], [0, 0.9 * w, h / 2], [0, 0, 1]])   # approximate lens
+        s = MARKER_M / 2
+        obj = np.array([[-s, s, 0], [s, s, 0], [s, -s, 0], [-s, -s, 0]], np.float32)
+        ok, rvec, tvec = cv2.solvePnP(obj, c, k, None, flags=cv2.SOLVEPNP_IPPE_SQUARE)
+        if not ok:
+            return
+        rot = cv2.Rodrigues(rvec)[0].T
+        pos = (-rot @ tvec).ravel()
+        self.udp.sendto(json.dumps({"head_position_m": pos.tolist(), "head_rotation": rot.tolist()}).encode(),
+                        ("127.0.0.1", HEAD_PORT))
+        if not self.seen:
+            self.seen = True
+            self.log(f"Marker found, head pose sending. Position: {pos.round(2).tolist()} m")
+
+    def read(self):
+        import cv2
+        import numpy as np
+        try:
+            n = struct.unpack("!I", self._recv(4))[0]
+            if not 0 < n <= 3_000_000:
+                return False, None
+            frame = cv2.imdecode(np.frombuffer(self._recv(n), np.uint8), cv2.IMREAD_COLOR)
+        except OSError:
+            return False, None
+        if frame is not None:
+            self._head_pose(frame)
+        return frame is not None, frame
+
+    def isOpened(self):
+        return self.alive
+
+    def release(self):
+        self.alive = False
+        self.sock.close()
+
 def open_camera(source: str):
+    if source.startswith("phone:"):
+        return PhoneLink(source[6:])
     if source.isdigit():
         cap = cv2.VideoCapture(int(source), cv2.CAP_DSHOW)
         if cap.isOpened():
@@ -1344,6 +1452,14 @@ class CamHandsApp:
         if self.root.winfo_exists():
             self._poll_id = self.root.after(5000, self.poll_live_status)
 
+        row3 = tk.Frame(ctrl_card, bg=BG_PANEL)
+        row3.pack(fill="x", padx=10, pady=(0, 6))
+        tk.Label(row3, text="Phone IP:", bg=BG_PANEL, fg=FG_TEXT).pack(side="left", padx=(0, 6))
+        self.phone_ip_var = tk.StringVar()
+        tk.Entry(row3, textvariable=self.phone_ip_var, width=18).pack(side="left", padx=(0, 6))
+        self.make_button(row3, "Connect Phone", self.connect_phone, bg=BTN_ACCENT, width=14).pack(side="left", padx=(0, 6))
+        self.make_button(row3, "Disconnect", self.stop_tracker, bg=BTN_BG, width=11).pack(side="left")
+
     def refresh_cameras_async(self) -> None:
         def _worker():
             cams = scan_cameras()
@@ -1398,9 +1514,10 @@ class CamHandsApp:
         else:
             idx = 0
 
+        source = "phone:" + self.phone_ip_var.get().strip() if sel == "Phone" else str(idx)
         try:
             run_tracker(
-                str(idx),
+                source,
                 should_stop=lambda: not self._tracking,
                 get_mode=lambda: self._active_mode,
                 show_window=lambda: self._show_camera_window,
@@ -1462,7 +1579,7 @@ class CamHandsApp:
                     py_ok = check_python_installed()
 
                 deps_ok = py_ok and self.run_cmd(
-                    [sys.executable, "-m", "pip", "install", "opencv-python", "mediapipe", "numpy"]
+                    [sys.executable, "-m", "pip", "install", "mediapipe", "opencv-contrib-python", "numpy", "pillow"]
                 )
 
                 self.refresh_all_status_async()
@@ -1583,6 +1700,16 @@ class CamHandsApp:
     def run_adb_reverse(self) -> None:
         port = self.port_var.get().strip() or str(PHONE_STREAM_PORT)
         self.run_cmd(["adb", "reverse", f"tcp:{port}", f"tcp:{port}"])
+
+    def connect_phone(self) -> None:
+        if not self.phone_ip_var.get().strip():
+            self.write_log("Type the IP shown on the phone first.")
+            return
+        if self._tracking:
+            self.write_log("Stop the current tracker first, then press Connect Phone.")
+            return
+        self.camera_var.set("Phone")
+        self.start_tracker()
 
     def check_adb_devices(self) -> None:
         self.run_cmd(["adb", "devices"])
